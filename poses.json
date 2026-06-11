@@ -1,0 +1,42 @@
+{
+  "TPOSE": {
+    "description": "Brazos extendidos horizontalmente",
+    "left_elbow": 180,
+    "right_elbow": 180,
+    "left_shoulder": 90,
+    "right_shoulder": 90
+  },
+  "HANDS_UP": {
+    "description": "Manos arriba",
+    "left_elbow": 170,
+    "right_elbow": 170,
+    "left_shoulder": 170,
+    "right_shoulder": 170
+  },
+  "SQUAT": {
+    "description": "Sentadilla",
+    "left_knee": 90,
+    "right_knee": 90,
+    "left_hip": 80,
+    "right_hip": 80
+  },
+  "LEFT_PUNCH": {
+    "description": "Puñetazo izquierda",
+    "left_elbow": 175,
+    "right_elbow": 90,
+    "left_shoulder": 85
+  },
+  "RIGHT_PUNCH": {
+    "description": "Puñetazo derecha",
+    "right_elbow": 175,
+    "left_elbow": 90,
+    "right_shoulder": 85
+  },
+  "VICTORY": {
+    "description": "Manos arriba en V",
+    "left_elbow": 160,
+    "right_elbow": 160,
+    "left_shoulder": 150,
+    "right_shoulder": 150
+  }
+}
