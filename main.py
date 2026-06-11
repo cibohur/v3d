@@ -1,6 +1,6 @@
 """
-main.py  –  PoseDance 3D  (Entrega 1)
-======================================
+main.py  –  PoseDance 3D  (Entrega 1 + Gemelo Digital)
+========================================================
 Ejecuta el juego de detección de poses con una o dos cámaras.
 
 Uso
@@ -12,10 +12,11 @@ Uso
   python main.py --list-poses             # muestra las poses disponibles
   python main.py --pose TPOSE             # empieza directamente con esa pose
   python main.py --no-angles              # oculta etiquetas de ángulos
+  python main.py --no-twin                # desactiva el gemelo digital Open3D
 
 Dependencias
 ------------
-  pip install opencv-python mediapipe numpy
+  pip install opencv-python mediapipe numpy open3d
 """
 
 import argparse
@@ -34,6 +35,14 @@ import numpy as np
 from capture import CameraSource, stack_frames
 from detection import PoseDetector
 from pose_classifier import extract_angles, evaluate_pose
+
+# Gemelo digital (Open3D) – opcional
+try:
+    from digital_twin import DigitalTwin, pose_json_to_landmarks, array_to_landmarks
+    OPEN3D_AVAILABLE = True
+except ImportError:
+    OPEN3D_AVAILABLE = False
+    print("[AVISO] open3d no instalado. Ejecuta:  pip install open3d")
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -167,6 +176,7 @@ class PoseDanceGame:
         cam_sources: List,
         show_angles: bool = True,
         start_pose: Optional[str] = None,
+        use_twin: bool = True,
     ):
         self.poses       = poses
         self.show_angles = show_angles
@@ -191,6 +201,15 @@ class PoseDanceGame:
         # Cámaras y detectores
         self.cameras   = [CameraSource(src) for src in cam_sources]
         self.detectors = [PoseDetector() for _ in cam_sources]
+
+        # ── Gemelo digital ───────────────────────────────────────────────
+        self.twin: Optional["DigitalTwin"] = None
+        if use_twin and OPEN3D_AVAILABLE:
+            self.twin = DigitalTwin()
+            self.twin.start()
+            print("[DigitalTwin] Ventana 3D iniciada.")
+        elif use_twin and not OPEN3D_AVAILABLE:
+            print("[DigitalTwin] No disponible (open3d no instalado).")
 
         # Estado del juego
         self.score  = 0
@@ -269,6 +288,9 @@ class PoseDanceGame:
                         self.last_result = self.best_result
                         self.phase       = "RESULT"
                         self.phase_start = time.time()
+                        # Notificar resultado al gemelo digital
+                        if self.twin:
+                            self.twin.set_result(self.best_result)
 
                 elif self.phase == "RESULT":
                     countdown_val = 0
@@ -279,6 +301,9 @@ class PoseDanceGame:
                         self.pose_idx   = (self.pose_idx + 1) % len(self.pose_sequence)
                         self.phase      = "COUNTDOWN"
                         self.phase_start = time.time()
+                        # Limpiar color de resultado en el gemelo
+                        if self.twin:
+                            self.twin.set_result(None)
 
                 # ── dibujo ─────────────────────────────────────────────
                 annotated = []
@@ -310,6 +335,23 @@ class PoseDanceGame:
                     )
                     draw_pose_silhouette(f, current_pose_name)
                     annotated.append(f)
+
+                # ── actualizar gemelo digital ───────────────────────────
+                if self.twin:
+                    # Landmarks del jugador: usar la primera cámara que detecte
+                    player_lm = None
+                    for det in self.detectors:
+                        if det.landmarks is not None:
+                            player_lm = det.landmarks
+                            break
+
+                    # Pose objetivo como landmarks sintéticos
+                    target_lm = None
+                    if OPEN3D_AVAILABLE:
+                        target_pts = pose_json_to_landmarks(current_target)
+                        target_lm  = array_to_landmarks(target_pts)
+
+                    self.twin.update(player_lm, target_lm)
 
                 # Componer vista final
                 if len(annotated) == 1:
@@ -358,6 +400,8 @@ class PoseDanceGame:
             cam.release()
         for det in self.detectors:
             det.close()
+        if self.twin:
+            self.twin.stop()
         cv2.destroyAllWindows()
 
 
@@ -388,6 +432,10 @@ def parse_args():
     parser.add_argument(
         "--no-angles", action="store_true",
         help="Ocultar etiquetas de ángulos en pantalla"
+    )
+    parser.add_argument(
+        "--no-twin", action="store_true",
+        help="Desactivar el gemelo digital Open3D"
     )
     parser.add_argument(
         "--list-poses", action="store_true",
@@ -440,6 +488,8 @@ def main():
     print(f"  Poses cargadas: {list(poses.keys())}")
     if args.pose:
         print(f"  Pose inicial: {args.pose}")
+    twin_status = "ON" if (not args.no_twin and OPEN3D_AVAILABLE) else "OFF"
+    print(f"  Gemelo digital: {twin_status}")
     print(f"{'='*50}")
     print("  [Q / ESC]  salir")
     print("  [N]        siguiente pose")
@@ -451,6 +501,7 @@ def main():
         cam_sources = sources,
         show_angles = not args.no_angles,
         start_pose  = args.pose,
+        use_twin    = not args.no_twin,
     )
     game.run()
 
